@@ -6,9 +6,10 @@ import (
 	"coffee-bud/internal/middleware"
 	"coffee-bud/internal/r2"
 	"coffee-bud/internal/session"
-	"coffee-bud/internal/websocket"
+	websocketServer "coffee-bud/internal/websocket"
 	"fmt"
 	"log"
+	"os"
 	"time"
 
 	"github.com/gin-contrib/cors"
@@ -16,10 +17,6 @@ import (
 )
 
 func main() {
-	// if err := godotenv.Load("./.env", "../.env"); err != nil {
-	// 	log.Fatalf("error loading environments: %v", err.Error())
-	// }
-
 	session.Init()
 	r2.Init()
 
@@ -36,13 +33,12 @@ func main() {
 	go wsHub.HandleMessage()
 
 	/** API **/
-	// gin.SetMode(gin.ReleaseMode)
 	router := gin.Default()
 
 	router.Use(
 		cors.New(
 			cors.Config{
-				AllowOrigins:     []string{"https://coffeebud-client.fly.dev"},
+				AllowOrigins:     []string{os.Getenv("ALLOWED_ORIGIN")},
 				AllowMethods:     []string{"GET", "POST", "PUT", "DELETE"},
 				AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
 				ExposeHeaders:    []string{"Content-Length"},
