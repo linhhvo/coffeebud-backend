@@ -128,7 +128,7 @@ func PairDeviceHandler(db *sql.DB) gin.HandlerFunc {
 			return
 		}
 
-		middleware.SuccessResponse(c, 201, pairing)
+		middleware.SuccessResponse(c, 200, pairing)
 	}
 }
 

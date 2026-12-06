@@ -1,5 +1,3 @@
-CREATE EXTENSION IF NOT EXISTS timescaledb CASCADE;
-
 CREATE TABLE IF NOT EXISTS users
 (
     user_id      uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -44,4 +42,5 @@ CREATE TABLE activity_events
     activity_type varchar(50) NOT NULL
 );
 
-SELECT create_hypertable('activity_events', 'timestamp');
+CREATE INDEX idx_activity_user_type_time
+    ON activity_events (user_id, activity_type, timestamp DESC);

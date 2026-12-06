@@ -22,6 +22,11 @@ func GetPetAvatarByDevice(db *sql.DB) gin.HandlerFunc {
 
 		avatarUrl, err := repositories.GetPetAvatarByDevice(ctx, db, deviceId, mood)
 		if err != nil {
+			if errors.Is(err, repositories.ErrNoPet) {
+				c.Status(404)
+				c.Error(err)
+				return
+			}
 			if err.Error() == "invalid mood" {
 				c.Status(http.StatusBadRequest)
 				c.Error(err)

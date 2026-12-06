@@ -7,5 +7,3 @@ DROP TABLE IF EXISTS habit_rules;
 DROP TABLE IF EXISTS pet_states;
 
 DROP TABLE IF EXISTS activity_events;
-
-DROP EXTENSION IF EXISTS timescaledb;

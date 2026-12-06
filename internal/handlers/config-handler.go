@@ -98,6 +98,6 @@ func UpdateConfigHandler(db *sql.DB) gin.HandlerFunc {
 			c.Error(fmt.Errorf("failed to update config -- %v", err.Error()))
 			return
 		}
-		middleware.SuccessResponse(c, 201, nil)
+		middleware.SuccessResponse(c, 200, nil)
 	}
 }

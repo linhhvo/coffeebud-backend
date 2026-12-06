@@ -14,6 +14,8 @@ import (
 	"github.com/google/uuid"
 )
 
+var ErrNoPet = errors.New("device is not assigned to a pet")
+
 func AddDefaultPet(ctx context.Context, db *sql.DB, userId uuid.UUID) error {
 	_, err := db.ExecContext(
 		ctx,
@@ -187,6 +189,9 @@ func GetPetAvatarByDevice(ctx context.Context, db *sql.DB, deviceId string, mood
 
 	err := row.Scan(&url)
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", ErrNoPet
+		}
 		if strings.Contains(err.Error(), "Scan error on column index 0") {
 			return "", fmt.Errorf("%s avatar is not set", mood)
 		}
