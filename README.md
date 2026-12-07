@@ -700,7 +700,7 @@ Each user has one set of habit rules. New accounts start with these defaults:
 <details>
 <summary><code>POST</code> <code>/api/configs</code> - Update habit rules</summary>
 
-Updates the rules. The paired device is told to fetch the new rules on its next sync (`Rules-Need-Update: 1`).
+Updates the rules. Fields left out keep their current value. The paired device is told to fetch the new rules on its next sync (`Rules-Need-Update: 1`).
 
 **Body:**
 

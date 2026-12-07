@@ -3,11 +3,12 @@ package tests
 // Shared harness for the CRASH-* suite. Spec: README.md; plan: test-plan.md.
 // Run with: go test -race ./...
 //
-// newTestRouter is the only seam to the app under test. Wire it to the repo's
-// real Gin router against a disposable Postgres before running these tests.
+// newTestRouter is the only seam to the app under test. It builds the real Gin
+// router against a disposable Postgres.
 
 import (
 	"bytes"
+	"coffee-bud/internal/server"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -18,18 +19,20 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/gin-gonic/gin"
+	_ "github.com/lib/pq"
 )
 
 // newTestRouter returns the real Gin router configured against a disposable
 // Postgres and the env the app needs (JWT_SECRET, ALLOWED_ORIGIN, R2_* ...).
 // Each call must build a fresh app instance with its own in-memory session
-// store, sharing one database, so SEC-02 can simulate a restart.
-// TODO(harness): replace the body with the repo's router constructor. Keep the
-// handler connected to the DB whose container is TEST_DB_CONTAINER.
+// store, sharing one database, so SEC-02 can simulate a restart. The handler
+// connects to the DB whose container is TEST_DB_CONTAINER.
 func newTestRouter(t *testing.T) http.Handler {
 	t.Helper()
-	t.Fatal("harness not wired: call the app's real router constructor in newTestRouter")
-	return nil
+	gin.SetMode(gin.TestMode)
+	return server.NewRouter(openTestDB(t))
 }
 
 // README.md "Response format": every JSON body is {code,success,data,error}.
@@ -297,28 +300,32 @@ func batteryOf(devs []device, id string) int {
 
 // openTestDB is the one direct database read the test plan allows
 // (pet_mood_history). It uses the app's already-linked Postgres driver, so no
-// test dependency is added. The app and this handle must share DATABASE_URL.
+// test dependency is added. The app and this handle must share the same DSN
+// (TEST_DATABASE_URL, else DATABASE_URL).
 func openTestDB(t *testing.T) *sql.DB {
 	t.Helper()
-	dsn := os.Getenv("DATABASE_URL")
+	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
-		dsn = os.Getenv("TEST_DATABASE_URL")
+		dsn = os.Getenv("DATABASE_URL")
 	}
 	if dsn == "" {
 		t.Fatalf("DATABASE_URL (or TEST_DATABASE_URL) is required for the pet_mood_history read")
 	}
+	var lastErr error
 	for _, driver := range []string{"pgx", "postgres"} {
 		db, err := sql.Open(driver, dsn)
 		if err != nil {
+			lastErr = err
 			continue
 		}
 		if err := db.Ping(); err != nil {
+			lastErr = err
 			db.Close()
 			continue
 		}
 		t.Cleanup(func() { db.Close() })
 		return db
 	}
-	t.Fatalf("no Postgres driver registered (tried pgx, postgres); wire one via newTestRouter's package")
+	t.Fatalf("cannot connect to test Postgres: %v", lastErr)
 	return nil
 }

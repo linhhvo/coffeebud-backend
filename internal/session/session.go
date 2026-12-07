@@ -4,27 +4,42 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"sync"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
 
-var CookieName string
-var sessions = make(map[string]uuid.UUID)
-
-func Init() {
-	CookieName = os.Getenv("COOKIE_NAME")
-	secret = []byte(os.Getenv("JWT_SECRET"))
+// Store keeps one app instance's sessions in memory. Each router gets its own
+// store, so a restart (a new router) invalidates old cookies without touching
+// sessions held by another instance.
+type Store struct {
+	CookieName string
+	secret     []byte
+	mu         sync.RWMutex
+	sessions   map[string]uuid.UUID
 }
 
-func SetCookie(c *gin.Context, userId uuid.UUID) error {
-	newToken, err := IssueNewToken(userId)
+func NewStore() *Store {
+	name := os.Getenv("COOKIE_NAME")
+	if name == "" {
+		name = "coffeebud_session"
+	}
+	return &Store{
+		CookieName: name,
+		secret:     []byte(os.Getenv("JWT_SECRET")),
+		sessions:   make(map[string]uuid.UUID),
+	}
+}
+
+func (s *Store) SetCookie(c *gin.Context, userId uuid.UUID) error {
+	newToken, err := s.IssueNewToken(userId)
 	if err != nil {
 		return err
 	}
 
 	jwtCookie := http.Cookie{
-		Name:        CookieName,
+		Name:        s.CookieName,
 		Value:       newToken,
 		Path:        "/",
 		Secure:      true,
@@ -35,21 +50,25 @@ func SetCookie(c *gin.Context, userId uuid.UUID) error {
 	}
 
 	c.SetCookieData(&jwtCookie)
-	sessions[newToken] = userId
+	s.mu.Lock()
+	s.sessions[newToken] = userId
+	s.mu.Unlock()
 	return nil
 }
 
-func IsSessionValid(tokenStr string) error {
-	_, exists := sessions[tokenStr]
+func (s *Store) IsSessionValid(tokenStr string) error {
+	s.mu.RLock()
+	_, exists := s.sessions[tokenStr]
+	s.mu.RUnlock()
 	if !exists {
 		return errors.New("no saved token")
 	}
 	return nil
 }
 
-func ClearSessions(c *gin.Context, tokenId string) {
+func (s *Store) ClearSessions(c *gin.Context, tokenId string) {
 	emptyCookie := http.Cookie{
-		Name:        CookieName,
+		Name:        s.CookieName,
 		Value:       "",
 		Path:        "/",
 		Secure:      true,
@@ -60,5 +79,7 @@ func ClearSessions(c *gin.Context, tokenId string) {
 	}
 
 	c.SetCookieData(&emptyCookie)
-	delete(sessions, tokenId)
+	s.mu.Lock()
+	delete(s.sessions, tokenId)
+	s.mu.Unlock()
 }

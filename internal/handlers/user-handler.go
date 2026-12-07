@@ -71,7 +71,7 @@ func RegisterUserHandler(db *sql.DB) gin.HandlerFunc {
 	}
 }
 
-func UserLogInHandler(db *sql.DB) gin.HandlerFunc {
+func UserLogInHandler(db *sql.DB, store *session.Store) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		ctx := c.Request.Context()
 
@@ -105,7 +105,7 @@ func UserLogInHandler(db *sql.DB) gin.HandlerFunc {
 			return
 		}
 
-		err = session.SetCookie(c, user.UserId)
+		err = store.SetCookie(c, user.UserId)
 		if err != nil {
 			c.Status(http.StatusInternalServerError)
 			c.Error(fmt.Errorf("failed to set cookie -- %v", err.Error()))
@@ -116,18 +116,18 @@ func UserLogInHandler(db *sql.DB) gin.HandlerFunc {
 	}
 }
 
-func UserLogOutHandler() gin.HandlerFunc {
+func UserLogOutHandler(store *session.Store) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		token, _ := c.Cookie(session.CookieName)
-		session.ClearSessions(c, token)
+		token, _ := c.Cookie(store.CookieName)
+		store.ClearSessions(c, token)
 		middleware.SuccessResponse(c, http.StatusOK, nil)
 	}
 }
 
-func ValidateUserHandler() gin.HandlerFunc {
+func ValidateUserHandler(store *session.Store) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		token, err := c.Cookie(session.CookieName)
-		if err != nil || session.IsSessionValid(token) != nil {
+		token, err := c.Cookie(store.CookieName)
+		if err != nil || store.IsSessionValid(token) != nil {
 			c.Status(http.StatusUnauthorized)
 			c.Error(fmt.Errorf("user not authorized"))
 			return
