@@ -26,7 +26,8 @@ func AddActivity(ctx context.Context, db *sql.DB, data models.ActivityEvent) err
 		return err
 	}
 
-	startTime := utils.GetDateTime(data.Timestamp, config.WakeUpTime, config.Timezone)
+	loc, _ := time.LoadLocation(config.Timezone)
+	startTime := utils.GetDateTime(data.Timestamp.In(loc), config.WakeUpTime, config.Timezone)
 
 	var interval float64
 	// get the latest activity before this activity in the same day
@@ -53,7 +54,7 @@ func AddActivity(ctx context.Context, db *sql.DB, data models.ActivityEvent) err
 
 	result, err := db.ExecContext(
 		ctx,
-		"INSERT INTO activity_events (device_id, user_id, activity_type, timestamp, interval_since_last) VALUES ($1, $2, $3, $4, $5)",
+		"INSERT INTO activity_events (device_id, user_id, activity_type, timestamp, interval_since_last) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING",
 		data.DeviceId,
 		userId,
 		data.ActivityType,
@@ -70,8 +71,8 @@ func AddActivity(ctx context.Context, db *sql.DB, data models.ActivityEvent) err
 		return err
 	}
 
-	if rows != 1 {
-		return fmt.Errorf("expected signle row affected, got %d rows affected", rows)
+	if rows > 1 {
+		return fmt.Errorf("expected at most one row affected, got %d rows affected", rows)
 	}
 
 	return nil
@@ -95,7 +96,7 @@ func GetActivitiesByUser(
 
 	rows, err := db.QueryContext(
 		ctx,
-		"SELECT * FROM activity_events WHERE user_id =$1",
+		"SELECT timestamp, device_id, user_id, activity_type, interval_since_last FROM activity_events WHERE user_id =$1 ORDER BY timestamp DESC LIMIT 1000",
 		userId,
 	)
 
@@ -138,7 +139,7 @@ func GetActivitiesByTypeTime(
 
 	rows, err := db.QueryContext(
 		ctx,
-		"SELECT * FROM activity_events WHERE user_id=$1 AND activity_type=$2 AND timestamp >= $3 AND timestamp < $4 ORDER BY timestamp DESC",
+		"SELECT timestamp, device_id, user_id, activity_type, interval_since_last FROM activity_events WHERE user_id=$1 AND activity_type=$2 AND timestamp >= $3 AND timestamp < $4 ORDER BY timestamp DESC",
 		userId,
 		activityType,
 		startTime,
@@ -190,7 +191,7 @@ func GetLatestActivityByType(
 
 	row := db.QueryRowContext(
 		ctx,
-		"SELECT * FROM activity_events WHERE user_id=$1 AND activity_type=$2 AND timestamp >= $3 AND  timestamp < $4 ORDER BY timestamp DESC LIMIT 1",
+		"SELECT timestamp, device_id, user_id, activity_type, interval_since_last FROM activity_events WHERE user_id=$1 AND activity_type=$2 AND timestamp >= $3 AND  timestamp < $4 ORDER BY timestamp DESC LIMIT 1",
 		userId,
 		activityType,
 		startTime,

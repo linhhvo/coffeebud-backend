@@ -8,14 +8,12 @@ import (
 	"github.com/google/uuid"
 )
 
-var secret []byte
-
 type CustomClaims struct {
 	UserId uuid.UUID `json:"user_id"`
 	jwt.RegisteredClaims
 }
 
-func IssueNewToken(userId uuid.UUID) (string, error) {
+func (s *Store) IssueNewToken(userId uuid.UUID) (string, error) {
 	claims := CustomClaims{
 		userId, jwt.RegisteredClaims{
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
@@ -25,11 +23,11 @@ func IssueNewToken(userId uuid.UUID) (string, error) {
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 
-	return token.SignedString(secret)
+	return token.SignedString(s.secret)
 }
 
-func VerifyToken(tokenStr string) (*CustomClaims, error) {
-	if len(secret) == 0 {
+func (s *Store) VerifyToken(tokenStr string) (*CustomClaims, error) {
+	if len(s.secret) == 0 {
 		return nil, errors.New("jwt secret is not set")
 	}
 
@@ -39,7 +37,7 @@ func VerifyToken(tokenStr string) (*CustomClaims, error) {
 			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 				return nil, errors.New("unexpected signing method")
 			}
-			return secret, nil
+			return s.secret, nil
 		},
 	)
 	if err != nil {

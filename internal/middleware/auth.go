@@ -9,17 +9,17 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func Authenticate() gin.HandlerFunc {
+func Authenticate(store *session.Store) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		tokenStr, err := c.Cookie(session.CookieName)
+		tokenStr, err := c.Cookie(store.CookieName)
 		if err != nil {
 			c.Status(http.StatusUnauthorized)
-			c.Error(fmt.Errorf("missing cookie %s", session.CookieName))
+			c.Error(fmt.Errorf("missing cookie %s", store.CookieName))
 			c.Abort()
 			return
 		}
 
-		claims, err := session.VerifyToken(tokenStr)
+		claims, err := store.VerifyToken(tokenStr)
 		if err != nil {
 			c.Status(http.StatusUnauthorized)
 			c.Error(errors.New("invalid token"))
@@ -27,7 +27,7 @@ func Authenticate() gin.HandlerFunc {
 			return
 		}
 
-		err = session.IsSessionValid(tokenStr)
+		err = store.IsSessionValid(tokenStr)
 		if err != nil {
 			c.Status(http.StatusUnauthorized)
 			c.Error(err)

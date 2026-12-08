@@ -24,7 +24,7 @@ func ConnectDatabase() *sql.DB {
 
 	pingErr := db.Ping()
 	if pingErr != nil {
-		log.Fatalf("can't ping db before migration:\n%s", err)
+		log.Fatalf("can't ping db before migration:\n%s", pingErr)
 	}
 
 	driver, err := postgres.WithInstance(db, &postgres.Config{})
@@ -51,7 +51,7 @@ func ConnectDatabase() *sql.DB {
 
 	pingErr = db.Ping()
 	if pingErr != nil {
-		log.Fatalf("can't ping db after migration:\n%s", err)
+		log.Fatalf("can't ping db after migration:\n%s", pingErr)
 	}
 	return db
 }

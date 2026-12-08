@@ -3,23 +3,24 @@ package websocketServer
 import (
 	"coffee-bud/internal/models"
 	"fmt"
-	"log"
 	"net/http"
+	"os"
 	"sync"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 )
 
 type Hub struct {
-	clients   map[*websocket.Conn]bool
+	clients   map[*websocket.Conn]uuid.UUID
 	mutex     sync.RWMutex
 	Broadcast chan models.WebSocketPayload
 }
 
 func NewHub() *Hub {
 	return &Hub{
-		clients:   make(map[*websocket.Conn]bool),
+		clients:   make(map[*websocket.Conn]uuid.UUID),
 		Broadcast: make(chan models.WebSocketPayload),
 	}
 }
@@ -29,18 +30,18 @@ func (hub *Hub) HandleMessage() {
 		// receive message from channel
 		payload := <-hub.Broadcast
 
-		// send data to client
-		hub.mutex.RLock()
-		for client := range hub.clients {
-			if err := client.WriteJSON(payload); err != nil {
-				if err := client.Close(); err != nil {
-					log.Fatal("error closing connection: ", err.Error())
-					return
-				}
-				delete(hub.clients, client)
+		// send data to the target user's clients
+		hub.mutex.Lock()
+		for conn, uid := range hub.clients {
+			if payload.UserId != uuid.Nil && payload.UserId != uid {
+				continue
+			}
+			if err := conn.WriteJSON(payload); err != nil {
+				conn.Close()
+				delete(hub.clients, conn)
 			}
 		}
-		hub.mutex.RUnlock()
+		hub.mutex.Unlock()
 	}
 }
 
@@ -48,9 +49,7 @@ var upgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
 	WriteBufferSize: 1024,
 	CheckOrigin: func(r *http.Request) bool {
-		// origin := r.Header.Get("Origin")
-		// return origin == ""
-		return true
+		return r.Header.Get("Origin") == os.Getenv("ALLOWED_ORIGIN")
 	},
 }
 
@@ -65,7 +64,7 @@ func WebSocketHandler(hub *Hub) gin.HandlerFunc {
 
 		// add new client connection
 		hub.mutex.Lock()
-		hub.clients[conn] = true
+		hub.clients[conn] = c.MustGet("userId").(uuid.UUID)
 		hub.mutex.Unlock()
 
 		var data models.WebSocketPayload

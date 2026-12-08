@@ -1,7 +1,7 @@
 services:
   database:
     container_name: coffeebud_database
-    image: timescale/timescaledb-ha:pg18
+    image: postgres:17
     restart: unless-stopped
     ports:
       - "5432:5432"

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -37,6 +38,11 @@ func GetR2UrlHandler() gin.HandlerFunc {
 		}
 
 		mood := c.Query("mood")
+		if !slices.Contains([]string{"happy", "neutral", "sad"}, mood) {
+			c.Status(http.StatusBadRequest)
+			c.Error(errors.New("invalid mood"))
+			return
+		}
 
 		bucketName := "coffeebud"
 

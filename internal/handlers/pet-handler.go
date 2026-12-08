@@ -8,6 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
+	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -22,6 +25,11 @@ func GetPetAvatarByDevice(db *sql.DB) gin.HandlerFunc {
 
 		avatarUrl, err := repositories.GetPetAvatarByDevice(ctx, db, deviceId, mood)
 		if err != nil {
+			if errors.Is(err, repositories.ErrNoPet) {
+				c.Status(404)
+				c.Error(err)
+				return
+			}
 			if err.Error() == "invalid mood" {
 				c.Status(http.StatusBadRequest)
 				c.Error(err)
@@ -32,10 +40,18 @@ func GetPetAvatarByDevice(db *sql.DB) gin.HandlerFunc {
 			return
 		}
 
-		res, err := http.Get(avatarUrl)
-		if err != nil || res.StatusCode != http.StatusOK {
+		client := http.Client{Timeout: 10 * time.Second}
+		res, err := client.Get(avatarUrl)
+		if err != nil {
 			c.Status(http.StatusServiceUnavailable)
 			c.Error(fmt.Errorf("error getting avatar from storage: %v", err))
+			return
+		}
+		defer res.Body.Close()
+
+		if res.StatusCode != http.StatusOK {
+			c.Status(http.StatusServiceUnavailable)
+			c.Error(fmt.Errorf("error getting avatar from storage: status %d", res.StatusCode))
 			return
 		}
 
@@ -57,6 +73,15 @@ func UpdatePetAvatarsHandler(db *sql.DB) gin.HandlerFunc {
 			c.Status(http.StatusBadRequest)
 			c.Error(err)
 			return
+		}
+
+		var assetBase = os.Getenv("R2_ASSET_URL")
+		for _, u := range []string{pet.HappyAvatarUrl, pet.NeutralAvatarUrl, pet.SadAvatarUrl} {
+			if !strings.HasPrefix(u, assetBase) {
+				c.Status(http.StatusBadRequest)
+				c.Error(errors.New("invalid avatar url"))
+				return
+			}
 		}
 
 		userId, exists := c.Get("userId")

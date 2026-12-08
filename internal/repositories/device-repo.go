@@ -43,17 +43,20 @@ func AddDevice(
 	return device, nil
 }
 
+// UpdateDevice stores the device state. battery is nil when the client sent no
+// level: the last reported value is kept, or 0 if none was ever reported.
 func UpdateDevice(
 	ctx context.Context,
 	db *sql.DB,
 	data models.Device,
+	battery *int,
 ) (models.Device, error) {
 	var device models.Device
 
 	row := db.QueryRowContext(
 		ctx,
-		"UPDATE devices SET battery_level=$1, status=(CASE WHEN $2 = '' THEN status ELSE $2 END), last_synced_at=CURRENT_TIMESTAMP, paired_at=(CASE WHEN $2 = '' THEN paired_at ELSE CURRENT_TIMESTAMP END) WHERE device_id=$3 RETURNING device_id, user_id, status, battery_level, last_synced_at, paired_at",
-		data.BatteryLevel,
+		"UPDATE devices SET battery_level=COALESCE($1, battery_level, 0), status=(CASE WHEN $2 = '' THEN status ELSE $2 END), last_synced_at=CURRENT_TIMESTAMP, paired_at=(CASE WHEN $2 = '' THEN paired_at ELSE CURRENT_TIMESTAMP END) WHERE device_id=$3 RETURNING device_id, user_id, status, battery_level, last_synced_at, paired_at",
+		battery,
 		data.Status,
 		data.DeviceId,
 	)
@@ -82,7 +85,7 @@ func GetDeviceById(
 
 	row := db.QueryRowContext(
 		ctx,
-		"SELECT * FROM devices WHERE device_id = $1",
+		"SELECT device_id, user_id, status, battery_level, last_synced_at, paired_at FROM devices WHERE device_id = $1",
 		deviceId,
 	)
 
@@ -112,7 +115,7 @@ func GetDeviceById(
 func GetDeviceByUser(ctx context.Context, db *sql.DB, userId uuid.UUID) ([]models.Device, error) {
 	var devices []models.Device
 
-	rows, err := db.QueryContext(ctx, "SELECT * FROM devices WHERE user_id = $1", userId)
+	rows, err := db.QueryContext(ctx, "SELECT device_id, user_id, status, battery_level, last_synced_at, paired_at FROM devices WHERE user_id = $1", userId)
 	if err != nil {
 		return devices, err
 	}
@@ -152,11 +155,13 @@ func DeleteDevice(
 	ctx context.Context,
 	db *sql.DB,
 	deviceId string,
+	userId uuid.UUID,
 ) error {
 	result, err := db.ExecContext(
 		ctx,
-		"DELETE FROM devices WHERE device_id=$1",
+		"DELETE FROM devices WHERE device_id=$1 AND user_id=$2",
 		deviceId,
+		userId,
 	)
 
 	if err != nil {

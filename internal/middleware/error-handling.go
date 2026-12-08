@@ -1,6 +1,9 @@
 package middleware
 
 import (
+	"errors"
+	"log"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -34,7 +37,12 @@ func ErrorHandler() gin.HandlerFunc {
 		// Check if any errors were added to the context
 		if len(c.Errors) > 0 {
 			err := c.Errors.Last().Err
-			ErrorResponse(c, c.Writer.Status(), err)
+			code := c.Writer.Status()
+			if code >= 500 {
+				log.Println(err)
+				err = errors.New("internal server error")
+			}
+			ErrorResponse(c, code, err)
 			c.Abort()
 		}
 	}

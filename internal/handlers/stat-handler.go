@@ -28,7 +28,7 @@ func GetDailyStatHandler(db *sql.DB) gin.HandlerFunc {
 
 		requestedTime, err := time.Parse(time.DateOnly, c.Query("date"))
 		if err != nil {
-			c.Status(http.StatusInternalServerError)
+			c.Status(400)
 			c.Error(fmt.Errorf("error parsing URL date param: %v", err))
 			return
 		}
@@ -58,7 +58,7 @@ func GetWeeklyStatHandler(db *sql.DB) gin.HandlerFunc {
 
 		requestedTime, err := time.Parse(time.DateOnly, c.Query("date"))
 		if err != nil {
-			c.Status(http.StatusInternalServerError)
+			c.Status(400)
 			c.Error(fmt.Errorf("error parsing URL date param: %v", err))
 			return
 		}
@@ -88,7 +88,7 @@ func GetMonthlyStatHandler(db *sql.DB) gin.HandlerFunc {
 
 		requestedTime, err := time.Parse(time.DateOnly, c.Query("date"))
 		if err != nil {
-			c.Status(http.StatusInternalServerError)
+			c.Status(400)
 			c.Error(fmt.Errorf("error parsing URL date param: %v", err))
 			return
 		}

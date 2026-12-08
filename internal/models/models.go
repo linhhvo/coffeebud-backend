@@ -8,17 +8,17 @@ import (
 
 type User struct {
 	UserId      uuid.UUID `json:"user_id"`
-	Username    string    `json:"username" binding:"required"`
-	Password    string    `json:"password" binding:"required"`
+	Username    string    `json:"username" binding:"required,min=3,max=50"`
+	Password    string    `json:"password" binding:"required,min=8,max=72"`
 	Timezone    string    `json:"timezone"`
 	CreatedTime time.Time `json:"created_at"`
 }
 
 type Device struct {
-	DeviceId     string     `uri:"deviceId" json:"device_id" binding:"required"`
+	DeviceId     string     `uri:"deviceId" json:"device_id" binding:"required,max=50"`
 	UserId       uuid.UUID  `json:"user_id"`
 	Status       string     `json:"status"`
-	BatteryLevel int        `form:"battery" json:"battery_level"`
+	BatteryLevel int        `form:"battery" json:"battery_level" binding:"gte=0,lte=100"`
 	LastSyncTime *time.Time `json:"last_sync_time"`
 	PairedTime   *time.Time `json:"paired_time"`
 }
@@ -34,12 +34,12 @@ type ActivityEvent struct {
 type Config struct {
 	UserId         uuid.UUID  `json:"user_id"`
 	DeviceId       string     `json:"device_id"`
-	WaterInterval  int        `json:"water_interval"`
-	CoffeeLimit    int        `json:"coffee_limit"`
-	BreakInterval  int        `json:"break_interval"`
+	WaterInterval  int        `json:"water_interval" binding:"gte=1,lte=1440"`
+	CoffeeLimit    int        `json:"coffee_limit" binding:"gte=0,lte=100"`
+	BreakInterval  int        `json:"break_interval" binding:"gte=1,lte=1440"`
 	LastUpdateTime time.Time  `json:"last_update_time"`
-	WakeUpTime     *time.Time `json:"wakeup_time"`
-	SleepTime      *time.Time `json:"sleep_time"`
+	WakeUpTime     *time.Time `json:"wakeup_time" binding:"required"`
+	SleepTime      *time.Time `json:"sleep_time" binding:"required"`
 	Timezone       string     `json:"timezone"`
 	NowTimestamp   time.Time  `json:"now_timestamp" binding:"omitempty"`
 }
@@ -55,8 +55,9 @@ type PetState struct {
 }
 
 type WebSocketPayload struct {
-	EventType string `json:"event_type"`
-	EventData any    `json:"event_data"`
+	EventType string    `json:"event_type"`
+	EventData any       `json:"event_data"`
+	UserId    uuid.UUID `json:"-"` // uuid.Nil = send to everyone (NEW_DEVICE only)
 }
 
 type DailyStats struct {

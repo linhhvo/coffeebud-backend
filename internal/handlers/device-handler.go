@@ -35,6 +35,12 @@ func AddDeviceHandler(hub *websocketServer.Hub, db *sql.DB) gin.HandlerFunc {
 			return
 		}
 
+		// an absent battery keeps the last reported level
+		var battery *int
+		if raw, ok := c.GetQuery("battery"); ok && raw != "" {
+			battery = &device.BatteryLevel
+		}
+
 		// check if device is already in the system
 		// var err error
 		dbDevice, err := repositories.GetDeviceById(ctx, db, device.DeviceId)
@@ -68,7 +74,7 @@ func AddDeviceHandler(hub *websocketServer.Hub, db *sql.DB) gin.HandlerFunc {
 
 		// if pairing process started but pending device confirmation
 		device.Status = "confirmed"
-		device, err = repositories.UpdateDevice(ctx, db, device)
+		device, err = repositories.UpdateDevice(ctx, db, device, battery)
 		if err != nil {
 			c.Status(http.StatusInternalServerError)
 			c.Error(err)
@@ -78,6 +84,7 @@ func AddDeviceHandler(hub *websocketServer.Hub, db *sql.DB) gin.HandlerFunc {
 		hub.Broadcast <- models.WebSocketPayload{
 			EventType: "DEVICE_PAIRED",
 			EventData: device,
+			UserId:    device.UserId,
 		}
 
 		middleware.SuccessResponse(c, 201, device)
@@ -128,7 +135,7 @@ func PairDeviceHandler(db *sql.DB) gin.HandlerFunc {
 			return
 		}
 
-		middleware.SuccessResponse(c, 201, pairing)
+		middleware.SuccessResponse(c, 200, pairing)
 	}
 }
 
@@ -138,6 +145,13 @@ func RemoveDeviceHandler(db *sql.DB) gin.HandlerFunc {
 
 		var device models.Device
 
+		userId, exists := c.Get("userId")
+		if !exists {
+			c.Status(http.StatusUnauthorized)
+			c.Error(fmt.Errorf("invalid user"))
+			return
+		}
+
 		if err := c.ShouldBindUri(&device); err != nil {
 			c.Status(http.StatusBadRequest)
 			c.Error(err)
@@ -146,7 +160,7 @@ func RemoveDeviceHandler(db *sql.DB) gin.HandlerFunc {
 
 		log.Println("remove device \"", device.DeviceId, "\"")
 
-		err := repositories.DeleteDevice(ctx, db, device.DeviceId)
+		err := repositories.DeleteDevice(ctx, db, device.DeviceId, userId.(uuid.UUID))
 		if err != nil {
 			if errors.Is(err, repositories.ErrNoDevice) {
 				c.Status(http.StatusNotFound)
@@ -155,13 +169,6 @@ func RemoveDeviceHandler(db *sql.DB) gin.HandlerFunc {
 			}
 			c.Status(http.StatusInternalServerError)
 			c.Error(err)
-			return
-		}
-
-		userId, exists := c.Get("userId")
-		if !exists {
-			c.Status(http.StatusUnauthorized)
-			c.Error(fmt.Errorf("invalid user"))
 			return
 		}
 
