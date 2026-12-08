@@ -3,8 +3,10 @@ package main
 import (
 	"coffee-bud/internal/database"
 	"coffee-bud/internal/server"
-	"fmt"
+	"errors"
 	"log"
+	"net/http"
+	"time"
 )
 
 func main() {
@@ -17,8 +19,13 @@ func main() {
 	}()
 
 	/** API **/
-	if err := server.NewRouter(db).Run(":8080"); err != nil {
-		fmt.Printf("error running router: %v", err.Error())
-		return
+	srv := &http.Server{
+		Addr:              ":8080",
+		Handler:           server.NewRouter(db),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+	}
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Printf("error running server: %v", err)
 	}
 }

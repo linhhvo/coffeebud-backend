@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log"
 	"time"
 
@@ -20,7 +21,7 @@ func GetConfigByUser(
 
 	row := db.QueryRowContext(
 		ctx,
-		"SELECT * FROM configs WHERE user_id = $1",
+		"SELECT user_id, water_interval_minutes, coffee_limit, break_interval_minutes, last_updated, wakeup_time, sleep_time, timezone FROM configs WHERE user_id = $1",
 		userId,
 	)
 	err := row.Scan(
@@ -95,7 +96,7 @@ func UpdateConfig(
 	db *sql.DB,
 	data models.Config,
 ) error {
-	_, err := db.ExecContext(
+	result, err := db.ExecContext(
 		ctx,
 		"UPDATE configs SET water_interval_minutes=$1, coffee_limit=$2, break_interval_minutes=$3, last_updated=CURRENT_TIMESTAMP, wakeup_time=$4, sleep_time=$5, timezone=$6 WHERE user_id=$7",
 		data.WaterInterval,
@@ -106,25 +107,17 @@ func UpdateConfig(
 		data.Timezone,
 		data.UserId,
 	)
-
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			_, err := db.ExecContext(
-				ctx,
-				"INSERT INTO configs (user_id, water_interval_minutes, coffee_limit, break_interval_minutes, wakeup_time, sleep_time, timezone) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-				data.UserId,
-				data.WaterInterval,
-				data.CoffeeLimit,
-				data.BreakInterval,
-				data.WakeUpTime,
-				data.SleepTime,
-				data.Timezone,
-			)
-			if err != nil {
-				return err
-			}
-		}
 		return err
+	}
+
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if rows != 1 {
+		return fmt.Errorf("expected one row affected, got %d", rows)
 	}
 
 	return nil

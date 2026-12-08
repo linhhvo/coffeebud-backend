@@ -205,7 +205,7 @@ Two cases to handle on the device:
 <details>
 <summary><code>POST</code> <code>/api/sync/:deviceId</code> - Start or confirm pairing</summary>
 
-**Query param:** `battery` - integer battery level. If omitted, `0` is used.
+**Query param:** `battery` - integer battery level. If omitted, the last reported level is kept (or `0` if none was ever reported).
 
 **Body:** empty
 
@@ -255,9 +255,9 @@ curl -X POST "https://coffeebud-server.fly.dev/api/sync/DEV-0001?battery=50" -i
 
 Sends the activity events recorded since the last sync. Each call also updates the device's battery level and last sync time, recalculates the pet's mood and notifies the web client via websocket (`DEVICE_UPDATED` then `DATA_UPDATED`).
 
-**Query param:** `battery` - integer battery level. If omitted, `0` is used.
+**Query param:** `battery` - integer battery level. If omitted, the last reported level is kept (or `0` if none was ever reported).
 
-**Body:** JSON array of activity events. An empty array `[]` is allowed and just updates the device and the mood.
+**Body:** JSON array of activity events. `null` means there are no new events and is treated like an empty array `[]`: the device and the mood are still updated.
 
 | Field       | Type   | Required | Description                                          |
 | ----------- | ------ | -------- | ---------------------------------------------------- |
@@ -449,8 +449,8 @@ Creates the user, default habit rules (see [Habit Rules](#habit-rules-cookie-req
 
 | Field      | Type   | Required | Description                                                         |
 | ---------- | ------ | -------- | ------------------------------------------------------------------- |
-| `username` | string | yes      | Unique. Up to 50 characters                                         |
-| `password` | string | yes      | Stored as a bcrypt hash. Up to 72 bytes (bcrypt limit)              |
+| `username` | string | yes      | Unique. 3 to 50 characters                                          |
+| `password` | string | yes      | Stored as a bcrypt hash. 8 to 72 bytes (bcrypt limit)               |
 | `timezone` | string | no       | IANA timezone, for example `Europe/Helsinki`. If omitted, UTC is used |
 
 **Response:**
@@ -458,8 +458,9 @@ Creates the user, default habit rules (see [Habit Rules](#habit-rules-cookie-req
 | Code  | Description                                                                  |
 | ----- | ---------------------------------------------------------------------------- |
 | `201` | User created                                                                 |
-| `400` | Body is not valid JSON or `username` or `password` is missing               |
+| `400` | Body is not valid JSON, a field is missing or out of range or `timezone` is not an IANA zone |
 | `409` | Username already exists                                                      |
+| `429` | Too many requests                                                            |
 | `500` | Server can't complete the action. Likely a database or password hashing problem |
 
 **Example response:**
@@ -498,8 +499,8 @@ Sets the session cookie on success.
 | ----- | ----------------------------------------------------------------- |
 | `200` | Logged in. `data` is the username. The session cookie is set      |
 | `400` | Body is not valid JSON or a field is missing                     |
-| `401` | Wrong password                                                    |
-| `404` | Username doesn't exist                                            |
+| `401` | Invalid username or password                                      |
+| `429` | Too many requests                                                 |
 | `500` | Server can't complete the action. Likely a problem setting the cookie |
 
 **Example response:**
@@ -902,7 +903,7 @@ All three endpoints take the same query param and return the same daily object.
     - **Coffee** is met when the number of coffees is at most `coffee_limit`.
     - **Break** is met when the average break interval is at most `break_interval`.
     - **Water** is met when the average water interval is at most `water_interval`.
-- A habit with no recorded activity counts as not met.
+- A break or water habit with no recorded activity counts as not met.
 - The mood is `happy` if all three are met, `sad` if none are met and `neutral` otherwise.
 - An average interval includes the gap between the last activity and the end of the day (or now, for today) as one more interval.
 

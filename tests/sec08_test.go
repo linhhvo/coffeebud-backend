@@ -26,7 +26,7 @@ func TestSEC08_MassAssignment(t *testing.T) {
 	username := uniqueID("sec-mass")
 	code, raw := app.do("POST", "/api/auth/register", jsonBody(map[string]string{
 		"username":   username,
-		"password":   "pw-mass",
+		"password":   "pw-mass-1",
 		"user_id":    bID,
 		"created_at": "2000-01-01T00:00:00Z",
 	}), nil)

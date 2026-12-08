@@ -64,15 +64,24 @@ func CalculateMood(
 	userId uuid.UUID,
 	targetTime time.Time,
 ) (models.DailyStats, error) {
+	config, err := GetConfigByUser(ctx, db, userId)
+	if err != nil {
+		return models.DailyStats{}, err
+	}
+
+	return calculateMood(ctx, db, userId, targetTime, config)
+}
+
+func calculateMood(
+	ctx context.Context,
+	db *sql.DB,
+	userId uuid.UUID,
+	targetTime time.Time,
+	config models.Config,
+) (models.DailyStats, error) {
 	var stat models.DailyStats
 
 	stat.Date = targetTime
-
-	// get user habit rules
-	config, err := GetConfigByUser(ctx, db, userId)
-	if err != nil {
-		return stat, err
-	}
 
 	startTime := utils.GetDateTime(targetTime, config.WakeUpTime, config.Timezone)
 	endTime := utils.GetDateTime(targetTime, config.SleepTime, config.Timezone)
@@ -237,7 +246,7 @@ func UpdatePetAvatars(ctx context.Context, db *sql.DB, pet models.PetState) erro
 func GetPetAvatars(ctx context.Context, db *sql.DB, userId uuid.UUID) (models.PetState, error) {
 	var pet models.PetState
 
-	row := db.QueryRowContext(ctx, "SELECT * FROM pet_states WHERE user_id = $1", userId)
+	row := db.QueryRowContext(ctx, "SELECT user_id, current_mood, last_updated, device_id, happy_avatar_url, neutral_avatar_url, sad_avatar_url FROM pet_states WHERE user_id = $1", userId)
 
 	err := row.Scan(
 		&pet.UserId,

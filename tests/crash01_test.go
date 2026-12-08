@@ -85,7 +85,6 @@ func TestCRASH01_BadInput(t *testing.T) {
 
 	// Event-specific invalid entries for the sync body.
 	badEvents := []badBody{
-		{"null", []byte(`null`)},
 		{"not-an-array", []byte(`{"type":"water"}`)},
 		{"unknown-type", []byte(`[{"type":"tea","timestamp":"2026-01-01T09:00:00Z"}]`)},
 		{"missing-type", []byte(`[{"timestamp":"2026-01-01T09:00:00Z"}]`)},
@@ -118,6 +117,9 @@ func TestCRASH01_BadInput(t *testing.T) {
 	if got := app.pet(cookie); got != beforePet {
 		t.Errorf("pet avatars after rejected bodies = %+v, want %+v", got, beforePet)
 	}
+
+	// A null body means "no new events": the device is still updated.
+	app.mustStatus(200, "PUT", "/api/sync/"+dev, []byte(`null`), nil)
 
 	unknown := app.newDeviceID()
 	longID := strings.Repeat("a", 4096)
@@ -164,17 +166,17 @@ func TestCRASH01_BadInput(t *testing.T) {
 		})
 	}
 
-	// README.md "PUT /api/sync/:deviceId": battery defaults to 0 when omitted,
-	// and an empty value is treated the same way, not as a 400.
+	// README.md "PUT /api/sync/:deviceId": an omitted or empty battery keeps the
+	// last reported level.
 	app.mustStatus(200, "PUT", "/api/sync/"+dev+"?battery=42", []byte(`[]`), nil)
 	app.mustStatus(200, "PUT", "/api/sync/"+dev, []byte(`[]`), nil)
-	if got := batteryOf(app.devices(cookie), dev); got != 0 {
-		t.Errorf("battery after omitting it = %d, want 0", got)
+	if got := batteryOf(app.devices(cookie), dev); got != 42 {
+		t.Errorf("battery after omitting it = %d, want 42", got)
 	}
 	app.mustStatus(200, "PUT", "/api/sync/"+dev+"?battery=42", []byte(`[]`), nil)
 	app.mustStatus(200, "PUT", "/api/sync/"+dev+"?battery=", []byte(`[]`), nil)
-	if got := batteryOf(app.devices(cookie), dev); got != 0 {
-		t.Errorf("battery after an empty value = %d, want 0", got)
+	if got := batteryOf(app.devices(cookie), dev); got != 42 {
+		t.Errorf("battery after an empty value = %d, want 42", got)
 	}
 
 	// A traversal-looking path must not crash the server, whatever the router

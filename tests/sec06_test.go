@@ -38,6 +38,26 @@ func TestSEC06_PasswordHandling(t *testing.T) {
 			t.Errorf("wrong-password login = %d, want 401: %s", status, raw)
 		}
 		assertNoSecret(t, raw, password)
+
+		// An unknown user must look exactly like a wrong password.
+		if _, status, raw := app.loginAs(uniqueID("sec-no-user"), password); status != http.StatusUnauthorized {
+			t.Errorf("unknown-user login = %d, want 401: %s", status, raw)
+		}
+	})
+
+	t.Run("login is rate limited", func(t *testing.T) {
+		app := newTestApp(t)
+		limited := false
+		for i := 0; i < 100 && !limited; i++ {
+			code, _ := app.do("POST", "/api/auth/login", jsonBody(map[string]string{
+				"username": "nobody",
+				"password": "password123",
+			}), nil)
+			limited = code == http.StatusTooManyRequests
+		}
+		if !limited {
+			t.Error("100 rapid logins were never rate limited")
+		}
 	})
 
 	t.Run("duplicate registration cannot take over an account", func(t *testing.T) {

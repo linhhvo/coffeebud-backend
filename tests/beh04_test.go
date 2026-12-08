@@ -42,12 +42,12 @@ func TestBEH04_ConfigValidationAndPartialUpdate(t *testing.T) {
 	}), cookie)
 	// Partial update: only water_interval is sent.
 	app.mustStatus(200, "POST", "/api/configs", jsonBody(map[string]any{
-		"water_interval": 2000,
+		"water_interval": 1440,
 	}), cookie)
 
 	cfg := app.config(cookie)
-	if cfg.WaterInterval != 2000 {
-		t.Errorf("water_interval = %d, want 2000", cfg.WaterInterval)
+	if cfg.WaterInterval != 1440 {
+		t.Errorf("water_interval = %d, want 1440", cfg.WaterInterval)
 	}
 	if cfg.CoffeeLimit != 10 || cfg.BreakInterval != 1 || cfg.Timezone != "UTC" {
 		t.Errorf("partial update changed other fields: %+v", cfg)
@@ -62,8 +62,8 @@ func TestBEH04_ConfigValidationAndPartialUpdate(t *testing.T) {
 	}
 
 	// The updated rules change the mood for the same recorded events:
-	// water 2000 met, coffee 10 met, break 1 not met -> neutral;
-	// then break 2000 -> all met -> happy.
+	// water 1440 met, coffee 10 met, break 1 not met -> neutral;
+	// then break 1440 -> all met -> happy.
 	body := `[{"type":"coffee","timestamp":"2020-01-08T10:00:00Z"},` +
 		`{"type":"water","timestamp":"2020-01-08T11:00:00Z"},` +
 		`{"type":"break","timestamp":"2020-01-08T12:00:00Z"}]`
@@ -72,9 +72,9 @@ func TestBEH04_ConfigValidationAndPartialUpdate(t *testing.T) {
 		t.Errorf("avg_mood with break_interval 1 = %q, want neutral", d.AvgMood)
 	}
 	app.mustStatus(200, "POST", "/api/configs", jsonBody(map[string]any{
-		"break_interval": 2000,
+		"break_interval": 1440,
 	}), cookie)
 	if d := app.daily(cookie, "2020-01-08"); d.AvgMood != "happy" {
-		t.Errorf("avg_mood with break_interval 2000 = %q, want happy", d.AvgMood)
+		t.Errorf("avg_mood with break_interval 1440 = %q, want happy", d.AvgMood)
 	}
 }

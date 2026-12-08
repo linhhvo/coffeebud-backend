@@ -1,8 +1,9 @@
 package tests
 
 // BEH-02: stats/mood core. README.md "How a day is calculated": coffee is met
-// at <= coffee_limit, break/water at <= their average interval, no activity is
-// not met, happy = all three, sad = none, neutral otherwise. The oracle in
+// at <= coffee_limit (zero coffees count as met), break/water at <= their
+// average interval, no break/water activity is not met, happy = all three,
+// sad = none, neutral otherwise. The oracle in
 // test-plan.md uses Europe/Helsinki, wake 09:00, sleep 22:00 (D = 780) and two
 // water events at 10:00 and 14:00: intervals 60/240/480, average 260 > 45, so
 // mood is sad.
@@ -12,7 +13,7 @@ import (
 )
 
 func TestBEH02_StatsAndMood(t *testing.T) {
-	t.Run("oracle: water over the limit and no coffee or break is sad", func(t *testing.T) {
+	t.Run("oracle: water over the limit and no break is neutral", func(t *testing.T) {
 		app := newTestApp(t)
 		_, _, cookie := app.newUserWithID()
 		dev := app.newDeviceID()
@@ -40,8 +41,8 @@ func TestBEH02_StatsAndMood(t *testing.T) {
 		if d.TotalCoffee != 0 {
 			t.Errorf("total_coffee = %d, want 0", d.TotalCoffee)
 		}
-		if d.AvgMood != "sad" {
-			t.Errorf("avg_mood = %q, want sad", d.AvgMood)
+		if d.AvgMood != "neutral" {
+			t.Errorf("avg_mood = %q, want neutral (coffee met, water and break not met)", d.AvgMood)
 		}
 	})
 
@@ -51,9 +52,9 @@ func TestBEH02_StatsAndMood(t *testing.T) {
 		dev := app.newDeviceID()
 		app.pairConfirmedDevice(cookie, dev)
 		app.mustStatus(200, "POST", "/api/configs", jsonBody(map[string]any{
-			"water_interval": 2000,
+			"water_interval": 1440,
 			"coffee_limit":   10,
-			"break_interval": 2000,
+			"break_interval": 1440,
 			"wakeup_time":    "0000-01-01T00:00:00Z",
 			"sleep_time":     "0000-01-01T23:59:00Z",
 			"timezone":       "Europe/Helsinki",

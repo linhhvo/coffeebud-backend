@@ -90,6 +90,14 @@ func UpdateConfigHandler(db *sql.DB) gin.HandlerFunc {
 			return
 		}
 
+		if config.Timezone != "" {
+			if _, err := time.LoadLocation(config.Timezone); err != nil {
+				c.Status(http.StatusBadRequest)
+				c.Error(errors.New("invalid timezone"))
+				return
+			}
+		}
+
 		config.UserId = userId.(uuid.UUID)
 
 		err = repositories.UpdateConfig(ctx, db, config)

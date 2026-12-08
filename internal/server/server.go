@@ -7,11 +7,13 @@ import (
 	"coffee-bud/internal/session"
 	websocketServer "coffee-bud/internal/websocket"
 	"database/sql"
+	"net/http"
 	"os"
 	"time"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
+	"golang.org/x/time/rate"
 )
 
 // NewRouter builds a fresh app instance against db. Env (JWT_SECRET,
@@ -27,6 +29,12 @@ func NewRouter(db *sql.DB) *gin.Engine {
 
 	/** API **/
 	router := gin.Default()
+
+	router.Use(func(c *gin.Context) {
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20)
+	})
+
+	router.Use(middleware.OriginCheck())
 
 	router.Use(
 		cors.New(
@@ -46,6 +54,7 @@ func NewRouter(db *sql.DB) *gin.Engine {
 	// validators.ConfigCustomValidators()
 
 	api := router.Group("/api")
+	authLimiter := middleware.RateLimit(rate.Limit(20), 30)
 
 	/** ROUTES FOR PHYSICAL DEVICE INTERACTION **/
 	api.POST("/sync/:deviceId", handlers.AddDeviceHandler(wsHub, db)) // pair new device
@@ -61,14 +70,15 @@ func NewRouter(db *sql.DB) *gin.Engine {
 		websocketServer.WebSocketHandler(wsHub),
 	)
 
-	api.POST("/auth/register", handlers.RegisterUserHandler(db))
-	api.POST("/auth/login", handlers.UserLogInHandler(db, store))
+	api.POST("/auth/register", authLimiter, handlers.RegisterUserHandler(db))
+	api.POST("/auth/login", authLimiter, handlers.UserLogInHandler(db, store))
 	api.POST("/auth/logout", handlers.UserLogOutHandler(store))
-	api.GET("/auth/validate", handlers.ValidateUserHandler(store))
 
 	// endpoints that require token from client
 	api.Use(middleware.Authenticate(store))
 	{
+		// check session
+		api.GET("/auth/validate", handlers.ValidateUserHandler())
 		// connect a device to user account
 		api.POST("/devices/pair/:deviceId", handlers.PairDeviceHandler(db))
 

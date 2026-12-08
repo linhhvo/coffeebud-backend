@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
@@ -24,6 +25,14 @@ func RegisterUserHandler(db *sql.DB) gin.HandlerFunc {
 		if err := c.ShouldBindJSON(&json); err != nil {
 			c.Status(http.StatusBadRequest)
 			c.Error(err)
+			return
+		}
+
+		if json.Timezone == "" {
+			json.Timezone = "UTC"
+		} else if _, err := time.LoadLocation(json.Timezone); err != nil {
+			c.Status(http.StatusBadRequest)
+			c.Error(errors.New("invalid timezone"))
 			return
 		}
 
@@ -65,6 +74,7 @@ func RegisterUserHandler(db *sql.DB) gin.HandlerFunc {
 		if err != nil {
 			c.Status(http.StatusInternalServerError)
 			c.Error(fmt.Errorf("error adding a default pet: %v", err.Error()))
+			return
 		}
 
 		middleware.SuccessResponse(c, 201, newUser)
@@ -86,8 +96,8 @@ func UserLogInHandler(db *sql.DB, store *session.Store) gin.HandlerFunc {
 		user, err := repositories.GetUser(ctx, db, json)
 		if err != nil {
 			if errors.Is(err, repositories.ErrNoUser) {
-				c.Status(http.StatusNotFound)
-				c.Error(err)
+				c.Status(http.StatusUnauthorized)
+				c.Error(errors.New("invalid credentials"))
 				return
 			}
 			c.Status(http.StatusInternalServerError)
@@ -101,7 +111,7 @@ func UserLogInHandler(db *sql.DB, store *session.Store) gin.HandlerFunc {
 		)
 		if err != nil {
 			c.Status(http.StatusUnauthorized)
-			c.Error(errors.New("invalid password"))
+			c.Error(errors.New("invalid credentials"))
 			return
 		}
 
@@ -124,14 +134,8 @@ func UserLogOutHandler(store *session.Store) gin.HandlerFunc {
 	}
 }
 
-func ValidateUserHandler(store *session.Store) gin.HandlerFunc {
+func ValidateUserHandler() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		token, err := c.Cookie(store.CookieName)
-		if err != nil || store.IsSessionValid(token) != nil {
-			c.Status(http.StatusUnauthorized)
-			c.Error(fmt.Errorf("user not authorized"))
-			return
-		}
 		middleware.SuccessResponse(c, http.StatusOK, gin.H{"authenticated": true})
 	}
 }
