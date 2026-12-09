@@ -16,14 +16,15 @@ import (
 
 var ErrNoPet = errors.New("device is not assigned to a pet")
 
-func AddDefaultPet(ctx context.Context, db *sql.DB, userId uuid.UUID) error {
+func AddDefaultPet(ctx context.Context, db dbExecutor, userId uuid.UUID) error {
+	baseUrl := utils.AssetBaseURL()
 	_, err := db.ExecContext(
 		ctx,
 		"INSERT INTO pet_states (user_id, happy_avatar_url, neutral_avatar_url, sad_avatar_url) VALUES ($1, $2, $3, $4)",
 		userId,
-		"https://coffeebud-assets.linhvo.me/default-happy.bmp",
-		"https://coffeebud-assets.linhvo.me/default-neutral.bmp",
-		"https://coffeebud-assets.linhvo.me/default-sad.bmp",
+		baseUrl+"default-happy.bmp",
+		baseUrl+"default-neutral.bmp",
+		baseUrl+"default-sad.bmp",
 	)
 	if err != nil {
 		return err
@@ -151,7 +152,17 @@ func UpdateMood(
 ) (models.PetState, models.DailyStats, error) {
 	var pet models.PetState
 
-	stat, err := CalculateMood(ctx, db, userId, targetTime)
+	config, err := GetConfigByUser(ctx, db, userId)
+	if err != nil {
+		return pet, models.DailyStats{}, fmt.Errorf("error getting config for mood: %v", err)
+	}
+
+	loc, err := time.LoadLocation(config.Timezone)
+	if err != nil {
+		return pet, models.DailyStats{}, fmt.Errorf("error loading timezone for mood: %v", err)
+	}
+
+	stat, err := calculateMood(ctx, db, userId, targetTime.In(loc), config)
 	if err != nil {
 		return pet, stat, fmt.Errorf("error calculating mood: %v", err)
 	}

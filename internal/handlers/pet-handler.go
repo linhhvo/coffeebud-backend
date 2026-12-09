@@ -4,11 +4,11 @@ import (
 	"coffee-bud/internal/middleware"
 	"coffee-bud/internal/models"
 	"coffee-bud/internal/repositories"
+	"coffee-bud/internal/utils"
 	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
@@ -75,9 +75,9 @@ func UpdatePetAvatarsHandler(db *sql.DB) gin.HandlerFunc {
 			return
 		}
 
-		var assetBase = os.Getenv("R2_ASSET_URL")
+		base := utils.AssetBaseURL()
 		for _, u := range []string{pet.HappyAvatarUrl, pet.NeutralAvatarUrl, pet.SadAvatarUrl} {
-			if !strings.HasPrefix(u, assetBase) {
+			if base == "" || !strings.HasPrefix(u, base) {
 				c.Status(http.StatusBadRequest)
 				c.Error(errors.New("invalid avatar url"))
 				return

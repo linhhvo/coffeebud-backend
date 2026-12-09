@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"sync"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -36,6 +37,7 @@ func (hub *Hub) HandleMessage() {
 			if payload.UserId != uuid.Nil && payload.UserId != uid {
 				continue
 			}
+			conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 			if err := conn.WriteJSON(payload); err != nil {
 				conn.Close()
 				delete(hub.clients, conn)
@@ -61,6 +63,8 @@ func WebSocketHandler(hub *Hub) gin.HandlerFunc {
 			c.Error(fmt.Errorf("error upgrading to websocket: %v", err))
 			return
 		}
+		// the server only reads to detect disconnects
+		conn.SetReadLimit(512)
 
 		// add new client connection
 		hub.mutex.Lock()

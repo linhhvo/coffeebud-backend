@@ -61,9 +61,9 @@ func TestSEC08_MassAssignment(t *testing.T) {
 
 	// Pet avatar body cannot change ownership or the assigned device.
 	code, raw = app.do("POST", "/api/pet/avatars", jsonBody(map[string]any{
-		"happy_avatar_url":   "https://example.com/a-happy.bmp",
-		"neutral_avatar_url": "https://example.com/a-neutral.bmp",
-		"sad_avatar_url":     "https://example.com/a-sad.bmp",
+		"happy_avatar_url":   "https://coffeebud-assets.linhvo.me/a-happy.bmp",
+		"neutral_avatar_url": "https://coffeebud-assets.linhvo.me/a-neutral.bmp",
+		"sad_avatar_url":     "https://coffeebud-assets.linhvo.me/a-sad.bmp",
 		"user_id":            bID,
 		"device_id":          bDev,
 		"status":             "confirmed",

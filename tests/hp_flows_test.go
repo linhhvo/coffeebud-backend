@@ -218,7 +218,7 @@ func hp05(t *testing.T, app *testApp, st *hpState) {
 		"neutral_avatar_url": imgSrv.URL + "/neutral.bmp",
 		"sad_avatar_url":     imgSrv.URL + "/sad.bmp",
 	}
-	app.mustStatus(200, "POST", "/api/pet/avatars", jsonBody(urls), st.cookie)
+	setAvatarURLs(t, st.userID, urls["happy_avatar_url"], urls["neutral_avatar_url"], urls["sad_avatar_url"])
 	pet := app.pet(st.cookie)
 	if pet.Happy != urls["happy_avatar_url"] || pet.Neutral != urls["neutral_avatar_url"] || pet.Sad != urls["sad_avatar_url"] {
 		t.Errorf("saved avatar URLs not returned: %+v", pet)

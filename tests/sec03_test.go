@@ -39,9 +39,9 @@ func TestSEC03_CrossUserAccess(t *testing.T) {
 
 	bSecret := "b-user-secret"
 	app.mustStatus(200, "POST", "/api/pet/avatars", jsonBody(map[string]string{
-		"happy_avatar_url":   "https://example.com/" + bSecret + "-happy.bmp",
-		"neutral_avatar_url": "https://example.com/" + bSecret + "-neutral.bmp",
-		"sad_avatar_url":     "https://example.com/" + bSecret + "-sad.bmp",
+		"happy_avatar_url":   "https://coffeebud-assets.linhvo.me/" + bSecret + "-happy.bmp",
+		"neutral_avatar_url": "https://coffeebud-assets.linhvo.me/" + bSecret + "-neutral.bmp",
+		"sad_avatar_url":     "https://coffeebud-assets.linhvo.me/" + bSecret + "-sad.bmp",
 	}), bCookie)
 
 	for i := 0; i < 5; i++ {

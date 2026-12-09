@@ -29,6 +29,7 @@ func NewRouter(db *sql.DB) *gin.Engine {
 
 	/** API **/
 	router := gin.Default()
+	router.TrustedPlatform = "Fly-Client-IP"
 
 	router.Use(func(c *gin.Context) {
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20)
@@ -51,13 +52,12 @@ func NewRouter(db *sql.DB) *gin.Engine {
 
 	router.Use(middleware.ErrorHandler())
 
-	// validators.ConfigCustomValidators()
-
 	api := router.Group("/api")
-	authLimiter := middleware.RateLimit(rate.Limit(20), 30)
+	authLimiter := middleware.RateLimit(rate.Every(time.Second), 30)
+	syncLimiter := middleware.RateLimit(rate.Every(100*time.Millisecond), 50)
 
 	/** ROUTES FOR PHYSICAL DEVICE INTERACTION **/
-	api.POST("/sync/:deviceId", handlers.AddDeviceHandler(wsHub, db)) // pair new device
+	api.POST("/sync/:deviceId", syncLimiter, handlers.AddDeviceHandler(wsHub, db)) // pair new device
 	api.PUT("/sync/:deviceId", handlers.SyncDataHandler(wsHub, db))
 	api.GET("/sync/:deviceId/configs", handlers.GetConfigByDeviceHandler(db))
 	api.GET("/sync/:deviceId/avatars/:mood", handlers.GetPetAvatarByDevice(db))

@@ -16,7 +16,7 @@ import (
 
 func TestBEH05_DeviceAvatarEndpoint(t *testing.T) {
 	app := newTestApp(t)
-	_, _, cookie := app.newUserWithID()
+	_, userID, cookie := app.newUserWithID()
 	dev := app.newDeviceID()
 	app.pairConfirmedDevice(cookie, dev)
 
@@ -32,11 +32,10 @@ func TestBEH05_DeviceAvatarEndpoint(t *testing.T) {
 	}))
 	defer storage.Close()
 
-	app.mustStatus(200, "POST", "/api/pet/avatars", jsonBody(map[string]string{
-		"happy_avatar_url":   storage.URL + "/happy.bmp",
-		"neutral_avatar_url": storage.URL + "/neutral.bmp",
-		"sad_avatar_url":     storage.URL + "/sad.bmp",
-	}), cookie)
+	setAvatarURLs(t, userID,
+		storage.URL+"/happy.bmp",
+		storage.URL+"/neutral.bmp",
+		storage.URL+"/sad.bmp")
 
 	t.Run("invalid mood is 400", func(t *testing.T) {
 		if code, raw := app.do("GET", "/api/sync/"+dev+"/avatars/purple", nil, nil); code != http.StatusBadRequest {
@@ -68,11 +67,10 @@ func TestBEH05_DeviceAvatarEndpoint(t *testing.T) {
 	})
 
 	t.Run("storage failure is 503", func(t *testing.T) {
-		app.mustStatus(200, "POST", "/api/pet/avatars", jsonBody(map[string]string{
-			"happy_avatar_url":   storage.URL + "/happy.bmp",
-			"neutral_avatar_url": storage.URL + "/neutral.bmp",
-			"sad_avatar_url":     storage.URL + "/missing.bmp",
-		}), cookie)
+		setAvatarURLs(t, userID,
+			storage.URL+"/happy.bmp",
+			storage.URL+"/neutral.bmp",
+			storage.URL+"/missing.bmp")
 		if code, raw := app.do("GET", "/api/sync/"+dev+"/avatars/sad", nil, nil); code != http.StatusServiceUnavailable {
 			t.Errorf("unreachable stored image = %d, want 503: %s", code, raw)
 		}

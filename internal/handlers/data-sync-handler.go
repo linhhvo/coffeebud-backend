@@ -49,6 +49,12 @@ func SyncDataHandler(hub *websocketServer.Hub, db *sql.DB) gin.HandlerFunc {
 			return
 		}
 
+		if len(events) > 100 {
+			c.Status(http.StatusBadRequest)
+			c.Error(errors.New("too many events in one sync"))
+			return
+		}
+
 		// check if device is already in the system
 		dbDevice, err := repositories.GetDeviceById(ctx, db, device.DeviceId)
 		if err != nil {

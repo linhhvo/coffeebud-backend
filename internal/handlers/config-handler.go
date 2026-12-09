@@ -32,7 +32,7 @@ func GetConfigByUserHandler(db *sql.DB) gin.HandlerFunc {
 				return
 			}
 
-			c.Status(http.StatusNotFound)
+			c.Status(http.StatusInternalServerError)
 			c.Error(fmt.Errorf("failed to retrieve configs -- %v", err.Error()))
 			return
 		}
