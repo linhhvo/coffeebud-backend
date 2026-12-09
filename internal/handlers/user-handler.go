@@ -28,6 +28,13 @@ func RegisterUserHandler(db *sql.DB) gin.HandlerFunc {
 			return
 		}
 
+		// binding counts runes, bcrypt's 72 limit is bytes
+		if len(json.Password) > 72 {
+			c.Status(http.StatusBadRequest)
+			c.Error(errors.New("password must be at most 72 bytes"))
+			return
+		}
+
 		if json.Timezone == "" {
 			json.Timezone = "UTC"
 		} else if _, err := time.LoadLocation(json.Timezone); err != nil {

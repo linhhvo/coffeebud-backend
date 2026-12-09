@@ -54,13 +54,13 @@ func NewRouter(db *sql.DB) *gin.Engine {
 
 	api := router.Group("/api")
 	authLimiter := middleware.RateLimit(rate.Every(time.Second), 30)
-	syncLimiter := middleware.RateLimit(rate.Every(100*time.Millisecond), 50)
+	syncLimiter := middleware.RateLimit(rate.Every(100*time.Millisecond), 150)
 
 	/** ROUTES FOR PHYSICAL DEVICE INTERACTION **/
 	api.POST("/sync/:deviceId", syncLimiter, handlers.AddDeviceHandler(wsHub, db)) // pair new device
-	api.PUT("/sync/:deviceId", handlers.SyncDataHandler(wsHub, db))
-	api.GET("/sync/:deviceId/configs", handlers.GetConfigByDeviceHandler(db))
-	api.GET("/sync/:deviceId/avatars/:mood", handlers.GetPetAvatarByDevice(db))
+	api.PUT("/sync/:deviceId", syncLimiter, handlers.SyncDataHandler(wsHub, db))
+	api.GET("/sync/:deviceId/configs", syncLimiter, handlers.GetConfigByDeviceHandler(db))
+	api.GET("/sync/:deviceId/avatars/:mood", syncLimiter, handlers.GetPetAvatarByDevice(db))
 
 	/** ROUTES FOR CLIENT INTERACTION **/
 	// websocket endpoint

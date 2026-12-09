@@ -94,6 +94,15 @@ func SyncDataHandler(hub *websocketServer.Hub, db *sql.DB) gin.HandlerFunc {
 			}
 		}
 
+		// calculate mood before bumping last_synced_at, so a failure leaves the
+		// Rules-Need-Update flag intact for the device's retry
+		pet, stat, err := repositories.UpdateMood(ctx, db, dbDevice.UserId, time.Now())
+		if err != nil {
+			c.Status(http.StatusInternalServerError)
+			c.Error(err)
+			return
+		}
+
 		// update device info last, so a failed sync leaves the device untouched
 		device, err = repositories.UpdateDevice(ctx, db, device, battery)
 		if err != nil {
@@ -106,13 +115,6 @@ func SyncDataHandler(hub *websocketServer.Hub, db *sql.DB) gin.HandlerFunc {
 			EventType: "DEVICE_UPDATED",
 			EventData: device,
 			UserId:    device.UserId,
-		}
-
-		pet, stat, err := repositories.UpdateMood(ctx, db, device.UserId, time.Now())
-		if err != nil {
-			c.Status(http.StatusInternalServerError)
-			c.Error(err)
-			return
 		}
 
 		hub.Broadcast <- models.WebSocketPayload{

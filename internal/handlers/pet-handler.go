@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -15,6 +16,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
+
+// maxAvatarBytes caps the avatar the API will proxy from storage.
+const maxAvatarBytes = 1 << 20
 
 func GetPetAvatarByDevice(db *sql.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -55,11 +59,22 @@ func GetPetAvatarByDevice(db *sql.DB) gin.HandlerFunc {
 			return
 		}
 
-		reader := res.Body
-		contentLength := res.ContentLength
-		contentType := res.Header.Get("Content-Type")
+		reader := io.LimitReader(res.Body, maxAvatarBytes+1)
+		body, err := io.ReadAll(reader)
+		if err != nil {
+			c.Status(http.StatusServiceUnavailable)
+			c.Error(fmt.Errorf("error reading avatar from storage: %v", err))
+			return
+		}
+		if len(body) > maxAvatarBytes {
+			c.Status(http.StatusBadGateway)
+			c.Error(errors.New("avatar exceeds size limit"))
+			return
+		}
 
-		c.DataFromReader(http.StatusOK, contentLength, contentType, reader, nil)
+		// always serve a fixed type: the stored object's Content-Type is uploader-controlled
+		c.Header("X-Content-Type-Options", "nosniff")
+		c.Data(http.StatusOK, "image/bmp", body)
 	}
 }
 
