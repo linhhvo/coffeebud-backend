@@ -48,8 +48,15 @@ func RegisterUserHandler(db *sql.DB) gin.HandlerFunc {
 
 		json.Password = string(passwordHash)
 
-		newUser, err := repositories.AddUser(ctx, db, json)
+		tx, err := db.BeginTx(ctx, nil)
+		if err != nil {
+			c.Status(http.StatusInternalServerError)
+			c.Error(fmt.Errorf("error starting transaction: %v", err))
+			return
+		}
+		defer tx.Rollback()
 
+		newUser, err := repositories.AddUser(ctx, tx, json)
 		if err != nil {
 			if strings.Contains(err.Error(), "duplicate") {
 				c.Status(http.StatusConflict)
@@ -61,8 +68,7 @@ func RegisterUserHandler(db *sql.DB) gin.HandlerFunc {
 			return
 		}
 
-		err = repositories.AddDefaultConfig(ctx, db, newUser.UserId, json.Timezone)
-		if err != nil {
+		if err := repositories.AddDefaultConfig(ctx, tx, newUser.UserId, json.Timezone); err != nil {
 			c.Status(http.StatusInternalServerError)
 			c.Error(
 				fmt.Errorf("error adding default habit rules: %v", err.Error()),
@@ -70,10 +76,15 @@ func RegisterUserHandler(db *sql.DB) gin.HandlerFunc {
 			return
 		}
 
-		err = repositories.AddDefaultPet(ctx, db, newUser.UserId)
-		if err != nil {
+		if err := repositories.AddDefaultPet(ctx, tx, newUser.UserId); err != nil {
 			c.Status(http.StatusInternalServerError)
 			c.Error(fmt.Errorf("error adding a default pet: %v", err.Error()))
+			return
+		}
+
+		if err := tx.Commit(); err != nil {
+			c.Status(http.StatusInternalServerError)
+			c.Error(fmt.Errorf("error committing registration: %v", err))
 			return
 		}
 

@@ -6,7 +6,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/google/uuid"
@@ -70,12 +69,10 @@ func GetConfigByDevice(
 
 func AddDefaultConfig(
 	ctx context.Context,
-	db *sql.DB,
+	db dbExecutor,
 	userId uuid.UUID,
 	timezone string,
 ) error {
-	log.Println("user timezone: ", timezone)
-
 	wakeupTime, _ := time.Parse(time.TimeOnly, "08:00:00")
 	sleepTime, _ := time.Parse(time.TimeOnly, "23:00:00")
 

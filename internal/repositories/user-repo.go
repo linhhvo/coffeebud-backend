@@ -11,9 +11,15 @@ import (
 
 var ErrNoUser = errors.New("user not found")
 
+// dbExecutor is satisfied by both *sql.DB and *sql.Tx.
+type dbExecutor interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
 func AddUser(
 	ctx context.Context,
-	db *sql.DB,
+	db dbExecutor,
 	data models.User,
 ) (models.User, error) {
 	var newUser models.User

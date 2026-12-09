@@ -53,6 +53,7 @@ The API is deployed at `https://coffeebud-server.fly.dev`
     | `R2_ACCESS_KEY_ID`  | no       | Cloudflare R2 access key. Only needed for avatar uploads                              |
     | `R2_ACCESS_SECRET`  | no       | Cloudflare R2 secret. Only needed for avatar uploads                                  |
     | `R2_ENDPOINT`       | no       | R2 S3-compatible endpoint, for example `https://<account_id>.r2.cloudflarestorage.com`|
+    | `R2_ASSET_URL`      | no       | Public base URL for saved pet avatars. Unset rejects avatar uploads |
     
     Generate a value for `JWT_SECRET` with:
     
@@ -90,17 +91,17 @@ Request → Gin router (main.go)
 
 ```bash
 coffee-bud/
-├── cmd/api/                # Entry point: init, routes, CORS, server start
+├── cmd/api/                # Entry point: init and server start
 ├── internal/
 │   ├── database/           # Database connection and automatic migrations on startup
 │   ├── handlers/           # HTTP layer: parse request, call repository, write response
-│   ├── middleware/         # Session cookie auth, response wrapper, error handler
+│   ├── middleware/         # Session cookie auth, rate limiting, response wrapper, error handler
 │   ├── models/             # Shared structs (User, Device, Config, ...)
 │   ├── r2/                 # Presigned upload URLs for Cloudflare R2
 │   ├── repositories/       # Data layer: SQL queries, mood and interval calculation
+│   ├── server/             # Routes, CORS and middleware setup
 │   ├── session/            # JWT issue/verification, cookie and in-memory session store
 │   ├── utils/              # Date and timezone helpers
-│   ├── validators/         # Custom validators (not registered yet)
 │   └── websocket/          # Hub that broadcasts events to web clients
 └── migrations/             # SQL migrations, applied in order at startup
 ```
@@ -785,7 +786,7 @@ The public URL of the uploaded image is `https://coffeebud-assets.linhvo.me/` fo
 <details>
 <summary><code>POST</code> <code>/api/pet/avatars</code> - Save avatar URLs</summary>
 
-Saves the avatar URLs for the user's pet. All three fields replace the stored values so always send all three.
+Saves the avatar URLs for the user's pet. All three fields replace the stored values so always send all three. URLs must be under `R2_ASSET_URL` environment variable.
 
 **Body:**
 
@@ -802,7 +803,7 @@ Saves the avatar URLs for the user's pet. All three fields replace the stored va
 | Code  | Description                                   |
 | ----- | --------------------------------------------- |
 | `200` | Avatars updated. `data` is empty              |
-| `400` | Body is not valid JSON                        |
+| `400` | Body is not valid JSON or an avatar URL is not under the asset host |
 | `401` | Not logged in                                 |
 | `500` | Pet not found, or a database error            |
 

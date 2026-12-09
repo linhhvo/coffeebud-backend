@@ -68,9 +68,11 @@ func TestCRASH03_WebsocketRobustness(t *testing.T) {
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
 				c := dial(t)
-				if err := c.writeFrame(tc.opcode, tc.payload); err != nil {
+				if err := c.writeFrame(tc.opcode, tc.payload); err != nil && tc.name != "oversized-invalid-json" {
 					t.Fatalf("send %s: %v", tc.name, err)
 				}
+				// The server's read limit closes an oversized frame before it is
+				// fully written, so a reset here is the expected close.
 				c.expectClose(t, 10*time.Second)
 				triggerSync(t)
 				assertAlive(t)

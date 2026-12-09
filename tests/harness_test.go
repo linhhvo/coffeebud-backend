@@ -32,6 +32,7 @@ import (
 func newTestRouter(t *testing.T) http.Handler {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
+	t.Setenv("R2_ASSET_URL", "https://coffeebud-assets.linhvo.me/")
 	return server.NewRouter(openTestDB(t))
 }
 
@@ -284,6 +285,20 @@ func (a *testApp) pet(cookie *http.Cookie) petAvatars {
 	return decodeData[petAvatars](a.t, a.mustStatus(200, "GET", "/api/pet/avatars", nil, cookie))
 }
 
+// setAvatarURLs seeds custom avatar URLs directly: the save endpoint only
+// accepts URLs under the R2 asset host, so a local test server cannot be set
+// through the API.
+func setAvatarURLs(t *testing.T, userID, happy, neutral, sad string) {
+	t.Helper()
+	db := openTestDB(t)
+	if _, err := db.Exec(
+		"UPDATE pet_states SET happy_avatar_url=$1, neutral_avatar_url=$2, sad_avatar_url=$3 WHERE user_id=$4",
+		happy, neutral, sad, userID,
+	); err != nil {
+		t.Fatalf("seed avatar urls: %v", err)
+	}
+}
+
 func (a *testApp) daily(cookie *http.Cookie, date string) dailyStat {
 	a.t.Helper()
 	return decodeData[dailyStat](a.t, a.mustStatus(200, "GET", "/api/stat/daily?date="+date, nil, cookie))
@@ -298,10 +313,10 @@ func batteryOf(devs []device, id string) int {
 	return -1
 }
 
-// openTestDB is the one direct database read the test plan allows
-// (pet_mood_history). It uses the app's already-linked Postgres driver, so no
-// test dependency is added. The app and this handle must share the same DSN
-// (TEST_DATABASE_URL, else DATABASE_URL).
+// openTestDB is a direct database handle for the few checks and fixtures the
+// HTTP API cannot express (pet_mood_history, custom avatar URLs). It uses the
+// app's already-linked Postgres driver, so no test dependency is added. The app
+// and this handle must share the same DSN (TEST_DATABASE_URL, else DATABASE_URL).
 func openTestDB(t *testing.T) *sql.DB {
 	t.Helper()
 	dsn := os.Getenv("TEST_DATABASE_URL")

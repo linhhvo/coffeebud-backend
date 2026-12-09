@@ -61,7 +61,7 @@ func GetMonthDates(targetDate time.Time) []time.Time {
 	month := make([]time.Time, currentDay)
 
 	for i := range currentDay {
-		month[i] = time.Date(targetDate.Year(), targetDate.Month(), i+1, 0, 0, 0, 0, time.Local)
+		month[i] = time.Date(targetDate.Year(), targetDate.Month(), i+1, 0, 0, 0, 0, targetDate.Location())
 	}
 
 	return month
