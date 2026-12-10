@@ -1,6 +1,6 @@
 # Coffee Bud Backend
 
-Server implementation for <a href="https://coffeebud-client.fly.dev" target="_blank">Coffee Bud</a> - a companion web app for a tamagotchi-style habit tracker device. The web client implementation is in [this repo](https://github.com/linhhvo/coffeebud-frontend). This project is part of course ELEC-C9822 Design Thinking and Advanced Prototyping at Aalto University.
+Server implementation for <a href="https://coffeebud-client.fly.dev" target="_blank">Coffee Bud</a> - a companion web app for a tamagotchi-style habit tracker device. The web client implementation is in [this repo](https://github.com/linhhvo/coffeebud-frontend). To test the deployed app, log in with mock username **user1** and password **demodemo**. This project is part of course ELEC-C9822 Design Thinking and Advanced Prototyping at Aalto University.
 
 **Tech stack**: Go, PostgreSQL, Cloudflare R2, Docker
 
